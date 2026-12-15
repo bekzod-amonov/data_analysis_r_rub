@@ -1,0 +1,33 @@
+---
+title: "general eda"
+output: html_document
+---
+```{r}
+install.packages(c("rlang","dplyr","readr","knitr","rmarkdown"),repos="https://cloud.r-project.org",type="binary")
+```
+
+```{r}
+library(dplyr)
+library(readr)
+```
+
+
+```{r}
+# merge housing with nearest primary school
+housing<-read_csv("../data/CampusFile_HK_cities.csv",col_types=cols(plz=col_character(),ergg_1km=col_character(),gid2019=col_character(),kid2019=col_character()),show_col_types=FALSE)|>
+filter(blid=="North Rhine-Westphalia")
+distance<-read_csv("../data/distance_to_schools.csv",col_types=cols(ergg_1km=col_character()),show_col_types=FALSE)
+ssi<-read_delim("../data/2022_social_index.csv",delim=";",show_col_types=FALSE)
+primary<-distance|>
+filter(school_type==2,nn_order==1)|>
+select(ergg_1km,school_ID,dist)|>
+left_join(select(ssi,Schulnummer,Sozialindexstufe),by=c("school_ID"="Schulnummer"))
+df<-housing|>
+inner_join(select(primary,ergg_1km,school_ID,dist,Sozialindexstufe),by="ergg_1km")|>
+filter(between(Sozialindexstufe,1,9))
+nrow(housing)
+nrow(df)
+# 111880 -> 68369
+```                         
+
+We have around 111880 house listings in NRW. Once matched to the nearest primary school with a valid SSI, we are left with 68469. So what happened to the other 43411 observations? Losing almost 39% of the sample is too much to ignore. We need to check where they disappear.
