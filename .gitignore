@@ -1,0 +1,6 @@
+data/
+trash/
+.Rhistory
+.RData
+.Rproj.user/
+.quarto/

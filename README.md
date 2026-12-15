@@ -1,0 +1,3 @@
+# Housing Prices and School Quality in NRW
+
+This repository contains our ongoing project on the relationship between housing prices and school quality in North Rhine-Westphalia. The project is still at the exploratory stage. We currently start from a simple hedonic baseline and then compare it with alternative empirical approaches that use more local information on school accessibility and school choice. The basic question for now is simple: does the more complicated approach actually tell us something that the baseline model misses, or does the simple model already capture most of the relevant pattern? The repository will change as the research question, data preparation and empirical strategy become more precise.
