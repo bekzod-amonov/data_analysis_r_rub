@@ -31,6 +31,83 @@ nrow(df)
 
 We have around 111880 house listings in NRW. Once matched to the nearest primary school with a valid SSI, we are left with 68469. So what happened to the other 43411 observations? Losing almost 39% of the sample is too much to ignore. We need to check where they disappear.
 
+```{r lost-observations}
+# most common grid cell: Codes like -11 and NA get noticed
+housing |> count(ergg_1km, sort = TRUE) |> head(5)
+
+# Every house gets a reason for it's omission
+loss <- housing |>
+  left_join(select(primary, ergg_1km, school_ID, Sozialindexstufe),
+            by = "ergg_1km") |>
+  mutate(reason = case_when(
+    is.na(ergg_1km) | startsWith(ergg_1km, "-") ~ "no valid grid cell",
+    is.na(school_ID)                            ~ "cell not in school data",
+    !between(Sozialindexstufe, 1, 9) |
+      is.na(Sozialindexstufe)                   ~ "no valid SSI",
+    TRUE                                        ~ "kept"
+  ))
+
+loss |>
+  count(reason, sort = TRUE) |>
+  mutate(share = round(100 * n / sum(n), 1))
+```
+
+```{r missing-ssi}
+no_ssi <- loss |> filter(reason == "no valid SSI")
+
+# Is the school missing from the SSI file, or is its value invalid?
+no_ssi |>
+  mutate(in_ssi_file = school_ID %in% ssi$Schulnummer) |>
+  count(in_ssi_file, Sozialindexstufe)
+
+# How many schools are affected, and which ones matter most?
+n_distinct(no_ssi$school_ID)
+no_ssi |> count(school_ID, sort = TRUE) |> head(10)
+```
+
+```{r check-raw-ssi}
+# Read everything as text to see the original values
+ssi_raw <- read_delim("../data/2022_social_index.csv", delim = ";",
+                      col_types = cols(.default = col_character()),
+                      na = character())
+
+# Original SSI values of the 141 affected schools
+affected <- ssi_raw |> filter(Schulnummer %in% no_ssi$school_ID)
+affected |> count(Sozialindexstufe)
+
+# What kind of schools are these?
+head(affected, 10)
+
+# Did R report problems when reading the file?
+problems(ssi)
+```
+
+```{r loss-selection}
+# Do lost houses differ in price? (negative values are missing codes)
+loss |>
+  filter(kaufpreis > 0, wohnflaeche > 0) |>
+  mutate(price_sqm = kaufpreis / wohnflaeche) |>
+  group_by(reason) |>
+  summarise(n = n(),
+            median_price = median(kaufpreis),
+            median_price_sqm = median(price_sqm))
+
+# Is the loss concentrated in certain cities?
+loss |>
+  group_by(gid2019) |>
+  summarise(n = n(),
+            share_lost = round(100 * mean(reason != "kept"), 1)) |>
+  arrange(desc(share_lost))
+```
+
+```{r cologne-check}
+loss |>
+  mutate(city = if_else(gid2019 == "5315000", "Cologne", "other")) |>
+  count(city, reason)
+```
+
+I traced the 43,411 lost listings. The main cause is Cologne: 31,912 of its 31,917 listings are lost (74% of the total loss), mostly because the SSI is missing for Cologne schools. The values are already blank in the raw CSV, so our code is not the cause. In the other cities we lose only about 14%, mainly due to invalid grid cells. Lost listings are more expensive, so our sample would not be representative.
+
 
 ```{r}
 controls<-c("wohnflaeche","schlafzimmer","zimmeranzahl","badezimmer","baujahr","kategorie_Haus")
