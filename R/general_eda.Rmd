@@ -1,0 +1,78 @@
+---
+title: "general eda"
+output: html_document
+---
+```{r}
+install.packages(c("rlang","dplyr","readr","knitr","rmarkdown"),repos="https://cloud.r-project.org",type="binary")
+```
+
+```{r}
+library(dplyr)
+library(readr)
+```
+
+```{r}
+# merge housing with nearest primary school
+housing<-read_csv("../data/CampusFile_HK_cities.csv",col_types=cols(plz=col_character(),ergg_1km=col_character(),gid2019=col_character(),kid2019=col_character()),show_col_types=FALSE)|>
+filter(blid=="North Rhine-Westphalia")
+distance<-read_csv("../data/distance_to_schools.csv",col_types=cols(ergg_1km=col_character()),show_col_types=FALSE)
+ssi<-read_delim("../data/2022_social_index.csv",delim=";",show_col_types=FALSE)
+primary<-distance|>
+filter(school_type==2,nn_order==1)|>
+select(ergg_1km,school_ID,dist)|>
+left_join(select(ssi,Schulnummer,Sozialindexstufe),by=c("school_ID"="Schulnummer"))
+df<-housing|>
+inner_join(select(primary,ergg_1km,school_ID,dist,Sozialindexstufe),by="ergg_1km")|>
+filter(between(Sozialindexstufe,1,9))
+nrow(housing)
+nrow(df)
+# 111880 -> 68369
+```                         
+
+We have around 111880 house listings in NRW. Once matched to the nearest primary school with a valid SSI, we are left with 68469. So what happened to the other 43411 observations? Losing almost 39% of the sample is too much to ignore. We need to check where they disappear.
+
+
+```{r}
+controls<-c("wohnflaeche","schlafzimmer","zimmeranzahl","badezimmer","baujahr","kategorie_Haus")
+summary(df[controls])
+for(col in c("schlafzimmer","zimmeranzahl","badezimmer","kategorie_Haus")){
+  cat("\n",col,"\n")
+  print(table(df[[col]],useNA="ifany"))
+}
+```
+Several housing controls are not numeric yet because they contain labels such as `Other missing` and `Implausible value`. Missingness is large for bedrooms: 30,063 observations (44%), and bathrooms: 25,174 (37%). `baujahr` is missing for 8,072 observations (12%). `wohnflaeche` looks fine. So before using these controls we need to recode the missing/implausible labels and then decide whether bedrooms and bathrooms are worth keeping given how much of the sample they would cost.
+
+
+```{r}
+df<-df|>
+  mutate(
+    schlafzimmer=suppressWarnings(as.numeric(schlafzimmer)),
+    zimmeranzahl=suppressWarnings(as.numeric(zimmeranzahl)),
+    badezimmer=suppressWarnings(as.numeric(badezimmer)),
+    schlafzimmer=if_else(schlafzimmer>20|schlafzimmer>zimmeranzahl,NA_real_,schlafzimmer),
+    zimmeranzahl=if_else(zimmeranzahl>25,NA_real_,zimmeranzahl),
+    badezimmer=if_else(badezimmer>15,NA_real_,badezimmer),
+    baujahr=if_else(baujahr<1000|baujahr>2120,NA_real_,baujahr)
+  )
+```
+
+
+```{r}
+sum(complete.cases(df["wohnflaeche"]))
+sum(complete.cases(df[c("wohnflaeche","baujahr")]))
+sum(complete.cases(df[c("wohnflaeche","baujahr","schlafzimmer","badezimmer")]))
+```
+```{r}
+df<-df|>mutate(price_sqm=kaufpreis/wohnflaeche)
+
+summary(df$kaufpreis)
+summary(df$price_sqm)
+table(df$Sozialindexstufe)
+prop.table(table(df$Sozialindexstufe))
+```
+```{r}
+df|>
+  group_by(Sozialindexstufe)|>
+  summarise(n=n(),mean_price_sqm=mean(price_sqm),median_price_sqm=median(price_sqm))
+```
+All 68,469 observations have living area. Adding year built leaves us with 60,397. If we also require bedrooms and bathrooms, we drop to 33,308. So using those two controls would throw away about half of the merged sample. SSI and house prices also show a very clear raw pattern. Median price per m² goes from about €2,357 for SSI 1 to about €673 for SSI 9. It is not perfectly smooth across every SSI level, but the general direction is obvious.Note! This is just the raw relationship. SSI is also tied to where the house is located and to neighbourhood characteristics, so we should not read this as a school-quality effect. Also, SSI 8 and 9 have much fewer observations than the lower levels.
