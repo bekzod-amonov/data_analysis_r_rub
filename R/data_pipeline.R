@@ -1,7 +1,7 @@
 library(tidyverse)
 
 # load data
-housing<-read_csv("data/CampusFile_HK_cities.csv",col_types=cols(plz=col_character(),ergg_1km=col_character(),gid2019=col_character(),kid2019=col_character()),show_col_types=FALSE)|>
+housing<-read_csv("data/cross_section/CampusFile_HK_2022.csv",col_types=cols(plz=col_character(),ergg_1km=col_character(),gid2019=col_character(),kid2019=col_character()),show_col_types=FALSE)|>
 filter(blid=="North Rhine-Westphalia")
 distance<-read_csv("data/distance_to_schools.csv",col_types=cols(ergg_1km=col_character(),school_ID=col_character()),show_col_types=FALSE)
 ssi<-read_delim("data/2022_social_index.csv",delim=";",col_types=cols(Schulnummer=col_character()),show_col_types=FALSE)|>
@@ -13,7 +13,7 @@ missing_codes<-c(-5,-6,-7,-8,-9,-10,-11)
 missing_labels<-c("Implausible value","Old variable","Not specified","Variable for other types only","Other missing","Future variable","Anonymized")
 
 housing<-housing|>
-mutate(across(all_of(num_vars),~suppressWarnings(as.numeric(.x))),kategorie_Haus=replace(kategorie_Haus,kategorie_Haus%in%missing_labels,NA_character_))|>
+mutate(across(all_of(num_vars),~suppressWarnings(as.numeric(.x))),kategorie_Haus=replace(kategorie_Haus,kategorie_Haus%in%missing_labels,NA_character_),plz=replace(plz,plz%in%missing_labels,NA_character_))|>
 mutate(across(all_of(num_vars),~replace(.x,.x%in%missing_codes,NA_real_)),
 kaufpreis=if_else(kaufpreis>5e7,NA_real_,kaufpreis),
 wohnflaeche=if_else(wohnflaeche>10000,NA_real_,wohnflaeche),
