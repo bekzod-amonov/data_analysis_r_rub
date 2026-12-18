@@ -7,12 +7,6 @@ library(fixest)
 source("R/data_pipeline.R")
 ```
 
-## Step 1 — PLZ fixed effects and regression sample
-
-Before using PLZ fixed effects, let’s check whether SSI actually varies
-within postcodes. If almost every postcode had only one SSI value, PLZ
-FE would absorb the variation we need.
-
 ``` r
 # Check whether PLZ FE can use within-postcode SSI variation
 zip_ssi<-df|>
