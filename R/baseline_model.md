@@ -63,3 +63,51 @@ mean(reg$plz%in%zip_ssi$plz[zip_ssi$n_ssi>1])
 
 PLZ fixed effects are usable: 91% of listings are in postcodes with more
 than one SSI level.
+
+## Step 3: M1 and M2
+
+``` r
+# M1 has no location controls, M2 compares listings within the same postcode
+m1<-feols(ln_price~Sozialindexstufe+wohnflaeche+zimmeranzahl+baujahr_cohort+kategorie_Haus,data=reg,cluster=~school_ID)
+m2<-feols(ln_price~Sozialindexstufe+wohnflaeche+zimmeranzahl+baujahr_cohort+kategorie_Haus|plz,data=reg,cluster=~school_ID)
+```
+
+    ## NOTE: 57 fixed-effect singletons were removed (57 observations).
+
+``` r
+etable(m1,m2,keep="Sozialindexstufe",fitstat=~n+r2+wr2)
+```
+
+    ##                               m1                m2
+    ## Dependent Var.:         ln_price          ln_price
+    ##                                                   
+    ## Sozialindexstufe 0.0066 (0.0057) -0.0079* (0.0038)
+    ## Fixed-Effects:   --------------- -----------------
+    ## plz                           No               Yes
+    ## ________________ _______________ _________________
+    ## S.E.: Clustered    by: school_ID     by: school_ID
+    ## Observations              18,929            18,872
+    ## R2                       0.39752           0.70872
+    ## Within R2                     --           0.52825
+    ## ---
+    ## Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+``` r
+# Cities have both a higher SSI and higher prices
+reg|>
+drop_na(gid2019)|>
+group_by(area=if_else(str_ends(gid2019,"000"),"independent city","other"))|>
+summarise(n=n(),mean_ssi=mean(Sozialindexstufe),median_price_sqm=median(kaufpreis/wohnflaeche))
+```
+
+    ## # A tibble: 2 × 4
+    ##   area                 n mean_ssi median_price_sqm
+    ##   <chr>            <int>    <dbl>            <dbl>
+    ## 1 independent city  5141     3.58            2987.
+    ## 2 other            13765     2.22            2545.
+
+Without location controls, we find no clear relationship between SSI and
+asking prices. Within postcodes, a one-level higher SSI is associated
+with about 0.8% lower prices. One reason for the sign change is that
+cities have both a higher SSI and higher prices. This is an association,
+not a causal effect.
